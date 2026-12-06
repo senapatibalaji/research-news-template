@@ -68,7 +68,7 @@ jobs:
           fi
 
       - name: Front page shows the latest day
-        run: cp reports/latest.html reports/index.html
+        run: cp "$(ls reports/20??-??-??.html | sort | tail -1)" reports/index.html
 
       - uses: actions/configure-pages@v5
 
