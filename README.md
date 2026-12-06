@@ -1,6 +1,6 @@
 # research-news on GitHub: your daily paper page, nothing to install
 
-This template gives you your own copy of [research-news](https://github.com/senapatibalaji/research-news), run by GitHub every morning. It collects new papers from the journals and preprint servers you choose and ranks them for your research. The result is a web page you can open on any device and link from your own website.
+This is a copy of [research-news](https://github.com/senapatibalaji/research-news) that GitHub runs every morning. It collects new papers from the journals and preprint servers you choose and ranks them for your research. The result is a web page you can open on any device and link from your own website.
 
 Everything happens in your web browser. You need a free GitHub account, and nothing is installed on your computer.
 
