@@ -1,0 +1,80 @@
+name: daily
+
+# Every morning: collect new papers, build today's page, save the history, publish to GitHub Pages.
+on:
+  schedule:
+    - cron: "17 5 * * *"     # 05:17 UTC every day (GitHub schedules are in UTC). Change to suit your time zone.
+  workflow_dispatch:          # the "Run workflow" button on the Actions tab
+  push:
+    branches: [main]
+    paths: [config.yaml]      # editing your settings rebuilds today's page
+
+permissions:
+  contents: write             # to save data/ and reports/ back to this repository
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # Doesn't run in the template itself, only in your copy.
+    if: github.repository != 'senapatibalaji/research-news-template'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      RESEARCH_NEWS_HOME: ${{ github.workspace }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      HAS_CLAUDE_CODE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install research-news
+        run: python -m pip install "research-news[api] @ https://github.com/senapatibalaji/research-news/archive/refs/heads/main.zip"
+
+      - name: Install Claude Code (only when a CLAUDE_CODE_OAUTH_TOKEN secret is set)
+        if: env.HAS_CLAUDE_CODE_TOKEN == 'true'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Make today's page
+        run: |
+          # A secret that isn't set arrives as an empty value; remove it so it can't get in the way.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          research-news run --no-open
+
+      - name: Save history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data reports
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+          else
+            git commit -m "Papers for $(date -u +%F)"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      - name: Front page shows the latest day
+        run: cp reports/latest.html reports/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: reports
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
